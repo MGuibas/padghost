@@ -49,6 +49,8 @@ El instalador no está firmado, así que Windows puede mostrar un aviso. Para qu
 2. Pulsa **Emparejar un mando**, pulsa el botón rojo SYNC del GamePad y toca los símbolos que salen. El mando puede decir que no se ha conectado: espera unos 10 segundos y conecta solo.
 3. Las siguientes veces abre la app con el GamePad **apagado** y enciéndelo cuando te lo diga.
 
+Si el adaptador WiFi se bloquea, la app se pone delante y te guía paso a paso: quitarlo, esperar 3 segundos y volver a ponerlo. Después sigue sola.
+
 Para emparejar otro mando, o el mismo si no conecta, usa el enlace de abajo a la izquierda, también con todo encendido. Solo se guarda un mando a la vez; si cancelas, se conserva el actual.
 
 En el mando, **HOME** abre el menú: ratón o mando de Xbox, Steam, escribir, cerrar ventana, volumen del PC, menú Inicio, ventanas abiertas, ajustes (idioma, resolución, puntero, vibración, monitor y el menú de Barista para el brillo) y apagar Padghost o suspender el PC. Si HOME no se puede usar con tu versión de Barista, pulsa **+ y −** a la vez.

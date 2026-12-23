@@ -335,8 +335,37 @@ class Maquina
 
 enum Fase { Apagado, Encendiendo, Esperando, Emparejar, Conectado, Apagando, Error, Reenchufar }
 
+// Guia para quitar y volver a poner el adaptador. Al apagarse Linux, el adaptador desaparece de Windows
+// un momento sin que nadie lo toque: eso no cuenta como desenchufarlo.
+class Reenchufe
+{
+    public const int Quitar = 0, Contar = 1, Poner = 2, Listo = 3;
+    public int Paso;
+    public int Quedan = 3;        // segundos que faltan para volver a ponerlo
+    double m_here = -1, m_away = -1;
+    bool m_seen;
+    public int Mirar(bool here, double t)
+    {
+        if (here) { m_away = -1; if (m_here < 0) m_here = t; } else { m_here = -1; if (m_away < 0) m_away = t; }
+        if (Paso == Quitar)
+        {
+            if (here) m_seen = m_seen || t - m_here >= 2;
+            else if (t - m_away >= (m_seen ? 0.8 : 6)) Paso = Contar; // sin haberlo visto quieto, puede ser solo el apagado
+        }
+        if (Paso == Contar && !here)
+        {
+            Quedan = Math.Max(1, (int)Math.Ceiling(3 - (t - m_away)));
+            if (t - m_away >= 3) Paso = Poner;
+        }
+        if ((Paso == Contar || Paso == Poner) && here && t - m_here >= 1) Paso = Listo;
+        return Paso;
+    }
+}
+
 class Control_
 {
+    public Reenchufe Guia = new Reenchufe();
+    int m_stuck;                  // bloqueos seguidos del adaptador
     public Fase Fase = Fase.Apagado;
     public string Detalle = "";
     public int[] Codigo;          // simbolos que hay que tocar al emparejar
@@ -371,6 +400,7 @@ class Control_
     {
         if (Activo) return;
         m_stop = m_again = false;
+        m_stuck = 0;
         Codigo = null;
         m_thread = new Thread(delegate() { Trabajar(pair); }) { IsBackground = true };
         m_thread.Start();
@@ -407,19 +437,26 @@ class Control_
 
     // El chip se ha bloqueado: solo se arregla quitandole la corriente.
     class Atascado : Fallo { public Atascado(string text) : base(text) { } }
-    public static string Reenchufa { get { return T.X("The WiFi adapter got stuck. Unplug it, wait 3 seconds and plug it back in. I'll continue by myself.", "El adaptador WiFi se ha quedado bloqueado. Desenchúfalo, espera 3 segundos y vuelve a enchufarlo: seguiré solo."); } }
+    public static string Reenchufa { get { return T.X("It got stuck, and only cutting its power fixes it. Take it out of the USB port: I'll tell you when to put it back.", "Se ha bloqueado y solo se arregla quitándole la corriente. Sácalo del USB: te aviso cuando haya que ponerlo."); } }
+    public static string ReenchufaOtra { get { return T.X("It's still stuck. Take it out again and, this time, put it in another USB port.", "Sigue bloqueado. Sácalo otra vez y, ahora, ponlo en otro puerto USB."); } }
+    public static string ReenchufaYa { get { return T.X("Your GamePad is already paired. Only the adapter got stuck: take it out of the USB port and I'll tell you when to put it back.", "Tu mando ya está emparejado. Solo se ha bloqueado el adaptador: sácalo del USB y te aviso cuando haya que ponerlo."); } }
+    public static string TextoGuia(int step, string first)
+    {
+        return step == Reenchufe.Quitar ? first : step == Reenchufe.Contar ? T.X("Good. Don't plug it in yet.", "Bien. No lo enchufes todavía.")
+            : step == Reenchufe.Poner ? T.X("Put it back in the USB port.", "Vuelve a ponerlo en el USB.") : T.X("Leave it plugged in. I'll continue by myself.", "Déjalo puesto. Yo sigo solo.");
+    }
 
     // Espera a que se desenchufe y se vuelva a enchufar. false si se cancela.
     bool EsperarReenchufe(string text)
     {
-        bool gone = false;
-        while (!m_stop)
+        var guide = new Reenchufe();
+        Guia = guide;
+        for (var t = Stopwatch.StartNew(); !m_stop; Thread.Sleep(300))
         {
-            Poner(Fase.Reenchufar, gone ? T.X("Now plug it back in.", "Ahora vuelve a enchufarlo.") : text, 5);
-            bool here = Adaptador.Elegido() != null;
-            if (!here) gone = true;
-            else if (gone) { for (int i = 0; i < 30 && !m_stop; ++i) Thread.Sleep(100); return !m_stop; } // Windows acaba de reconocerlo
-            Thread.Sleep(400);
+            bool here = Adaptador.Todos().Exists(delegate(Adaptador a) { return a.Id == m_used; });
+            int step = guide.Mirar(here, t.Elapsed.TotalSeconds);
+            Poner(Fase.Reenchufar, TextoGuia(step, text), 5);
+            if (step == Reenchufe.Listo) { for (int i = 0; i < 30 && !m_stop; ++i) Thread.Sleep(100); return !m_stop; } // Windows acaba de reconocerlo
         }
         return false;
     }
@@ -501,7 +538,7 @@ class Control_
             {
                 if (m_stop) throw new Cancelado();
                 if (Rutas.Leer("linux-servicio.log").Contains("ANTENA SIN5GHZ")) throw new Fallo(T.X("This adapter only supports 2.4 GHz WiFi, and the GamePad needs 5 GHz.", "Este adaptador solo usa WiFi de 2,4 GHz y el GamePad necesita 5 GHz."));
-                if (t.Elapsed.TotalSeconds > 150) throw new Fallo(T.X("The antenna did not turn on. Unplug the adapter, plug it back in and try again.", "La antena no se enciende. Desenchufa el adaptador, enchúfalo y prueba otra vez."));
+                if (t.Elapsed.TotalSeconds > 150) throw new Atascado(Reenchufa);
             }
             Poner(Fase.Encendiendo, T.X("Creating the GamePad network...", "Creando la red del mando..."), 75);
             pair = pair || Maquina.Verdad((Json)m.Pedir("GetStatus", 40, null), "needsPairing");
@@ -529,8 +566,9 @@ class Control_
                     if (!symbols) throw new Atascado(Reenchufa);
                     paired = true;
                     pair = false; // las claves ya estan guardadas: solo falta encender la red normal
-                    throw new Atascado(T.X("Your GamePad is paired, but the WiFi adapter got stuck. Unplug it, wait 3 seconds and plug it back in. I'll continue by myself.", "Tu mando ya está emparejado, pero el adaptador WiFi se ha bloqueado. Desenchúfalo, espera 3 segundos y vuelve a enchufarlo: seguiré solo."));
+                    throw new Atascado(ReenchufaYa);
                 }
+                if (phase == "runtime" || phase == "pairing") m_stuck = 0; // la antena funciona
                 if (symbols && done == null && phase != "pairing") done = Stopwatch.StartNew();
                 bool just = done != null && done.Elapsed.TotalSeconds < 30;
                 if (Maquina.Verdad(s, "connected"))
@@ -574,7 +612,7 @@ class Control_
             try { m.Cerrar(clean); } catch (Exception e) { Rutas.Anotar(e.ToString()); }
         }
         if (saved && !paired) Recuperar();
-        if (blocked != null && EsperarReenchufe(blocked)) return true;
+        if (blocked != null && EsperarReenchufe(++m_stuck > 1 && blocked == Reenchufa ? ReenchufaOtra : blocked)) return true;
         if (error != null) Poner(Fase.Error, error, 0); else if (!m_again) Poner(Fase.Apagado, end, 0);
         return false;
     }
@@ -602,6 +640,7 @@ class Ventana : Form
     bool m_exit, m_told, m_filling;
     int m_searching;
     Fase m_last = Fase.Apagado;
+    int m_step = -1;              // ultimo paso avisado al reenchufar
 
     public Ventana(Control_ control)
     {
@@ -791,7 +830,10 @@ class Ventana : Form
             ? new[] { "Apagado", "Espera: NO enciendas el mando", "Enciende el mando AHORA", "Empareja el mando", "GamePad conectado", "Apagando...", "No se ha podido encender", "Reenchufa el adaptador" }
             : new[] { "Off", "Wait: DON'T turn on the GamePad", "Turn on the GamePad NOW", "Pair your GamePad", "GamePad connected", "Turning off...", "It couldn't start", "Replug the WiFi adapter" };
         m_title.Text = titles[(int)f];
-        m_title.ForeColor = f == Fase.Encendiendo || f == Fase.Reenchufar || f == Fase.Error ? Rojo : f == Fase.Esperando || f == Fase.Conectado ? Verde : Texto;
+        int step = f == Fase.Reenchufar ? m_control.Guia.Paso : -1;
+        if (step >= 0) m_title.Text = step == Reenchufe.Quitar ? T.X("UNPLUG the WiFi adapter", "QUITA el adaptador WiFi") : step == Reenchufe.Contar ? T.X("Wait ", "Espera ") + m_control.Guia.Quedan + "..."
+            : step == Reenchufe.Poner ? T.X("PLUG IT BACK IN now", "PONLO otra vez AHORA") : T.X("Done, don't touch it", "Listo, no lo toques");
+        m_title.ForeColor = step >= Reenchufe.Poner ? Verde : f == Fase.Encendiendo || f == Fase.Reenchufar || f == Fase.Error ? Rojo : f == Fase.Esperando || f == Fase.Conectado ? Verde : Texto;
         m_detail.Text = f == Fase.Encendiendo ? m_control.Detalle + T.X("\nIt takes about a minute. I'll tell you when.", "\nTarda un minuto más o menos. Te aviso cuando puedas.")
             : f == Fase.Apagado && m_control.Detalle == "" ? T.X("Leave the GamePad off and press Start.", "Deja el mando apagado y pulsa Empezar.") : m_control.Detalle;
         bool busy = f == Fase.Apagando || m_exit, on = f != Fase.Apagado && f != Fase.Error;
@@ -812,6 +854,18 @@ class Ventana : Form
             System.Media.SystemSounds.Exclamation.Play();
             if (!Visible || ActiveForm != this) m_tray.ShowBalloonTip(8000, m_title.Text, m_control.Detalle, ToolTipIcon.Info);
         }
+        if (step != m_step)
+        {   // hay que levantarse a tocar el USB: la ventana se pone delante y suena en cada cambio
+            if (step >= 0 && !m_exit)
+            {
+                if (!Visible) Show();
+                if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+                TopMost = true;
+                if (step == Reenchufe.Quitar) System.Media.SystemSounds.Hand.Play(); else if (step == Reenchufe.Poner) System.Media.SystemSounds.Exclamation.Play(); else if (step == Reenchufe.Listo) System.Media.SystemSounds.Asterisk.Play();
+            }
+            else TopMost = false;
+            m_step = step;
+        }
         if (f != m_last && !Visible && f == Fase.Error) m_tray.ShowBalloonTip(5000, m_title.Text, m_control.Detalle, ToolTipIcon.Warning);
         m_last = f;
         Invalidate();
@@ -825,6 +879,7 @@ class Ventana : Form
         Fase f = m_control.Fase;
         Color light = f == Fase.Conectado || f == Fase.Esperando ? Color.FromArgb(40, 160, 90) : f == Fase.Encendiendo || f == Fase.Reenchufar || f == Fase.Error ? Color.FromArgb(205, 65, 55) :
             f == Fase.Emparejar ? Color.FromArgb(0, 120, 215) : Color.FromArgb(90, 100, 120);
+        if (f == Fase.Reenchufar) { Usb(g, m_control.Guia.Paso); return; }
         Mando(g, new RectangleF(185, 26, 150, 88), light);
         string sign = f == Fase.Encendiendo ? T.X("WAIT", "ESPERA") : f == Fase.Esperando ? T.X("NOW", "AHORA") : f == Fase.Conectado ? "OK" : "";
         if (sign != "")
@@ -847,6 +902,37 @@ class Ventana : Form
                 using (var font = new Font("Segoe UI Symbol", 40, GraphicsUnit.Pixel))
                 using (var center = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
                     g.DrawString("\u2660\u2665\u2666\u2663".Substring(code[i], 1), font, b, r, center);
+            }
+    }
+    // El adaptador, el puerto y la flecha de lo que toca hacer; debajo, los tres pasos.
+    void Usb(Graphics g, int step)
+    {
+        Color now = step >= Reenchufe.Poner ? Color.FromArgb(40, 160, 90) : Color.FromArgb(205, 65, 55), metal = Color.FromArgb(178, 187, 204);
+        float x = step == Reenchufe.Quitar ? 232 : step == Reenchufe.Listo ? 204 : 262; // a la derecha, fuera del puerto
+        using (var b = new SolidBrush(metal)) g.FillRectangle(b, x, 57, 34, 26);
+        using (var b = new SolidBrush(Fondo)) { g.FillRectangle(b, x + 8, 63, 6, 5); g.FillRectangle(b, x + 8, 72, 6, 5); }
+        using (var b = new SolidBrush(Color.FromArgb(230, 234, 242))) g.FillRectangle(b, x + 34, 48, 78, 44);
+        using (var b = new SolidBrush(now)) g.FillEllipse(b, x + 90, 64, 12, 12);
+        using (var b = new SolidBrush(Panel)) g.FillRectangle(b, 130, 30, 76, 80);
+        using (var p = new Pen(metal, 3)) g.DrawRectangle(p, 130, 30, 76, 80);
+        using (var b = new SolidBrush(Fondo)) g.FillRectangle(b, 194, 53, 14, 34);
+        if (step == Reenchufe.Quitar || step == Reenchufe.Poner)
+        {
+            float a = step == Reenchufe.Quitar ? 298 : 350, z = step == Reenchufe.Quitar ? 350 : 298, back = a < z ? -12 : 12;
+            using (var p = new Pen(now, 7) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+            {
+                g.DrawLine(p, a, 28, z, 28);
+                g.DrawLines(p, new[] { new PointF(z + back, 16), new PointF(z, 28), new PointF(z + back, 40) });
+            }
+        }
+        string[] names = T.Es ? new[] { "1  Quitar", "2  Esperar", "3  Poner" } : new[] { "1  Unplug", "2  Wait", "3  Plug in" };
+        using (var center = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+        using (var font = new Font("Segoe UI Semibold", 13, GraphicsUnit.Pixel))
+            for (int i = 0; i < 3; ++i)
+            {
+                var r = new RectangleF(110 + i * 102, 228, 96, 26);
+                using (var b = new SolidBrush(i < step ? Color.FromArgb(40, 160, 90) : i == step ? now : Panel)) g.FillRectangle(b, r);
+                using (var b = new SolidBrush(i <= step ? Texto : Suave)) g.DrawString(names[i], font, b, r, center);
             }
     }
     // Dibujo propio de un mando con pantalla; el color de la pantalla indica el estado.
@@ -893,7 +979,15 @@ class Ventana : Form
         {
             c.Fase = states[i]; c.Detalle = texts[i]; c.Paso = 50; c.Codigo = i == 8 ? null : new[] { 0, 1, 2, 3 };
             w.Pintar();
+            c.Guia.Paso = 0;
             using (var b = new Bitmap(w.Width, w.Height)) { w.Show(); Application.DoEvents(); w.DrawToBitmap(b, new Rectangle(Point.Empty, w.Size)); b.Save(Path.Combine(dir, "app" + i + ".png")); }
+        }
+        var first = new[] { Control_.Reenchufa, Control_.ReenchufaOtra, Control_.ReenchufaYa };
+        for (int i = 0; i < 6; ++i)
+        {
+            c.Fase = Fase.Reenchufar; c.Guia.Paso = i < 4 ? i : 0; c.Detalle = Control_.TextoGuia(c.Guia.Paso, first[i < 4 ? 0 : i - 3]);
+            w.Pintar();
+            using (var b = new Bitmap(w.Width, w.Height)) { Application.DoEvents(); w.DrawToBitmap(b, new Rectangle(Point.Empty, w.Size)); b.Save(Path.Combine(dir, "usb" + i + ".png")); }
         }
     }
 }

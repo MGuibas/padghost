@@ -49,6 +49,8 @@ The installer is not signed, so Windows may show a warning. To remove the app, u
 2. Press **Pair a GamePad**, press the red SYNC button on the GamePad and tap the symbols shown. The GamePad may say it couldn't connect: wait about 10 seconds and it connects by itself.
 3. From then on, open the app with the GamePad **off**, and turn it on when the app tells you.
 
+If the WiFi adapter gets stuck, the app comes to the front and guides you step by step: unplug it, wait 3 seconds and plug it back in. It then continues by itself.
+
 To pair another GamePad, or the same one again if it won't connect, use the same link at the bottom left, even while everything is on. Only one GamePad is saved at a time; if you cancel, the current one is kept.
 
 On the GamePad, press **HOME** for the menu: mouse or Xbox controller, Steam, typing, close window, PC volume, Start menu, open windows, settings (language, resolution, pointer, vibration, monitor and Barista's own menu for the brightness) and turning off Padghost or the PC. If HOME can't be used with your Barista version, press **+ and −** together.
