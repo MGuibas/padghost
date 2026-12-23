@@ -1,0 +1,76 @@
+name: WiFi adapter report
+description: Tell us if your USB WiFi adapter works with Padghost (working or not, both help!)
+title: "[Adapter] "
+labels: ["adapter"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing! This takes one minute and fills in the compatibility table for everyone.
+        Puedes escribir en español.
+  - type: input
+    id: model
+    attributes:
+      label: Adapter brand and model
+      description: Include the hardware version if the label shows one (v1, v2...). It can have a different chip.
+      placeholder: D-Link AX9U
+    validations:
+      required: true
+  - type: input
+    id: usb-id
+    attributes:
+      label: Adapter ID
+      description: |
+        Open the Padghost folder, then `datos\app.log`, and copy the last line that starts with "Adaptador".
+        No such line? Use Device Manager > your adapter > Details > Hardware Ids (VID and PID).
+      placeholder: "Adaptador 2001:332a (rtw89_8851bu), crea redes: True"
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Did it work?
+      options:
+        - Works well
+        - Works, but with cuts or glitches
+        - The GamePad pairs, but there is no picture
+        - The GamePad does not pair or connect
+        - Padghost does not detect or start the adapter
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Padghost version
+      placeholder: v0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Windows
+      options:
+        - Windows 11
+        - Windows 10
+    validations:
+      required: true
+  - type: dropdown
+    id: region
+    attributes:
+      label: GamePad region
+      options:
+        - Europe
+        - America
+        - Japan
+        - Not sure
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else?
+      description: How long you played, what failed, the message on screen, USB port used...
+  - type: textarea
+    id: log
+    attributes:
+      label: Last lines of datos\app.log (optional, useful if it failed)
+      description: Only paste text from app.log. Please do not attach the whole `datos` folder, it contains your GamePad pairing.
+      render: text
