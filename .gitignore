@@ -1,0 +1,15 @@
+# Datos de cada persona: el emparejamiento contiene las claves de su mando
+/datos/
+*.raw
+*.log
+/motor/principal.txt
+/motor/resolucion.txt
+# Resultado de compilar
+/Padghost.exe
+/motor/*.exe
+/src/obj/
+/src/icono.exe
+/pantalla/driver/
+/pantalla/descarga/
+/Padghost Setup.exe
+/src/app.zip
