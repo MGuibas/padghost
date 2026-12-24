@@ -628,8 +628,8 @@ VIGEM_ERROR vigem_target_add(PVIGEM_CLIENT vigem, PVIGEM_TARGET target)
 				//
 				// Backwards compatibility with version pre-1.17, where this IOCTL doesn't exist
 				// 
-				// GamepadPC: con el bus 1.17.333 esta espera falla aunque el mando se crea bien;
-				// se da por conectado y quien llama espera a que Windows lo muestre.
+				// Padghost: with bus 1.17.333 this wait fails even though the controller is created fine;
+				// we take it as connected and the caller waits for Windows to show it.
 				const DWORD waitError = GetLastError();
 				printf("mando xbox: espera del bus con error %lu, se continua\n", waitError);
 

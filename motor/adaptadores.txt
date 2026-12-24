@@ -1,5 +1,5 @@
-# Adaptadores WiFi USB que reconoce el Linux 7.0 de Barista: id USB y controlador.
-# Solo 2001:332a esta probado con esta app. Los de rt2800usb casi siempre son de 2,4 GHz y no sirven.
+# USB WiFi adapters recognised by Barista's Linux 7.0: USB id and driver.
+# Only 2001:332a has been tested with this app. The rt2800usb ones are almost always 2.4 GHz only and will not work.
 043e:310c mt7663u
 0e8d:7663 mt7663u
 04bb:0951 mt76x0u

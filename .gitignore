@@ -1,12 +1,13 @@
-# Datos de cada persona: el emparejamiento contiene las claves de su mando
+# Personal data: the pairing contains the keys of each GamePad
 /datos/
 *.raw
 *.log
 /motor/principal.txt
 /motor/resolucion.txt
-# Resultado de compilar
+# Build output
 /Padghost.exe
 /motor/*.exe
+/motor/*.dll
 /src/obj/
 /src/icono.exe
 /pantalla/driver/

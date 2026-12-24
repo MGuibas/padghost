@@ -21,9 +21,9 @@ body:
     attributes:
       label: Adapter ID
       description: |
-        Open the Padghost folder, then `datos\app.log`, and copy the last line that starts with "Adaptador".
+        Open the Padghost folder, then `datos\app.log`, and copy the last line that starts with "Adapter" ("Adaptador" in v0.1.0).
         No such line? Use Device Manager > your adapter > Details > Hardware Ids (VID and PID).
-      placeholder: "Adaptador 2001:332a (rtw89_8851bu), crea redes: True"
+      placeholder: "Adapter 2001:332a (rtw89_8851bu), creates networks: True"
     validations:
       required: true
   - type: dropdown
@@ -42,7 +42,7 @@ body:
     id: version
     attributes:
       label: Padghost version
-      placeholder: v0.1.0
+      placeholder: v0.2.0
     validations:
       required: true
   - type: dropdown

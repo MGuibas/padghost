@@ -1,2 +1,2 @@
-# Guardar cada archivo tal cual: los .sh necesitan LF y los .bat CRLF
+# Store every file as is: .sh files need LF and .bat files need CRLF
 * -text

@@ -1,0 +1,4 @@
+LIBRARY PadghostCamara
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow PRIVATE

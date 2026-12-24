@@ -4,7 +4,7 @@
 
 [Español](README.es.md)
 
-Use your Wii U GamePad as a screen, mouse, keyboard and Xbox controller for your Windows PC. No console needed.
+Use your Wii U GamePad as a screen, mouse, keyboard, Xbox controller and webcam for your Windows PC. No console needed.
 
 > A fan project, not affiliated with Nintendo. Based on [Barista](https://github.com/ProjectBarista/Barista). Early days: it has only been used on one PC, with one GamePad and one adapter.
 
@@ -38,10 +38,12 @@ There is nothing else to install. Setup checks what you have and prepares the re
 - **[usbipd-win](https://github.com/dorssel/usbipd-win)**, which comes with Barista.
 - **Windows Hypervisor Platform**, if it is turned off.
 - Optional: **[ViGEmBus](https://github.com/nefarius/ViGEmBus)** (Xbox controller) and **[Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver)** (own screen).
+- **USB priority**: Windows gives usbipd high priority, so heavy games that fill the processor don't cut the GamePad off.
+- Optional: the **webcam**, so other programs can use the GamePad's camera.
 
-Everything is downloaded from the official pages and checked against its SHA-256 hash.
+Other programs are downloaded from their official pages and checked against its SHA-256 hash.
 
-The installer is not signed, so Windows may show a warning. To remove the app, use Settings > Apps. The other programs are removed separately; for the virtual screen, run `pantalla\instalar.ps1 -Quitar` as administrator.
+The installer is not signed, so Windows may show a warning. To update, open the new installer: your pairing is kept. To remove the app, use Settings > Apps; the webcam and the USB priority go with it. The other programs are removed separately; for the virtual screen, run `pantalla\instalar.ps1 -Remove` as administrator.
 
 ## Use
 
@@ -53,19 +55,24 @@ If the WiFi adapter gets stuck, the app comes to the front and guides you step b
 
 To pair another GamePad, or the same one again if it won't connect, use the same link at the bottom left, even while everything is on. Only one GamePad is saved at a time; if you cancel, the current one is kept.
 
-On the GamePad, press **HOME** for the menu: mouse or Xbox controller, Steam, typing, close window, PC volume, Start menu, open windows, settings (language, resolution, pointer, vibration, monitor and Barista's own menu for the brightness) and turning off Padghost or the PC. If HOME can't be used with your Barista version, press **+ and −** together.
+On the GamePad, press **HOME** for the menu: mouse or Xbox controller, Steam, typing, close window, PC volume, Start menu, open windows, switching monitor, camera, settings (language, resolution, quality, sharpness, 60 or 30 FPS, pointer, vibration, connection alerts and Barista's own menu for the brightness) and turning off Padghost or the PC. If HOME can't be used with your Barista version, press **+ and −** together.
 
 If you close the window while it is on, it stays next to the clock. When you turn off the GamePad, your monitors go back to normal after 20 seconds and, if the option is checked, everything turns off after 5 minutes.
+
+**Heavy games.** If a game doesn't reach 60 FPS, try *Picture: steady 30 FPS* in the settings. *Save for* keeps the current settings only for the program in front, and applies them whenever you open it.
+
+**Camera.** Press HOME > *Turn camera on*. It opens in a window on the PC and also works as a webcam called *Padghost* in Discord, OBS and others, one program at a time and without sound. It always starts off, only the GamePad can turn it on, and the video never leaves your PC unless a program you open sends it.
 
 ## How it works
 
 - `Padghost.exe` (`src/app.cs`): the window. It starts Barista's virtual machine, without changing its installation, and watches the GamePad connection.
 - `motor\UsbPuente.exe` (`src/usb.cpp`): passes the adapter to the virtual machine and fixes transfers that are multiples of 512 bytes, which froze it ([usbipd-win #924](https://github.com/dorssel/usbipd-win/issues/924)).
-- `motor\PadghostEngine.exe` (`src/main.cpp`): sends picture and sound, and receives buttons and touch.
+- `motor\PadghostEngine.exe` (`src/main.cpp`): sends picture and sound, and receives buttons, touch and camera.
+- `motor\PadghostCamara.dll` (`src/webcam.cpp`): the webcam. Windows loads it when a program opens the camera.
 
 ## Build
 
-`src\compilar-app.bat` builds the window with nothing to install. `src\compilar.bat` builds the two engine programs and needs Visual Studio 2022 with C++. Then `src\empaquetar.ps1` creates the installer.
+`src\build-app.bat` builds the window with nothing to install. `src\build.bat` builds the two engine programs and the webcam, and needs Visual Studio 2022 with C++. Then `src\package.ps1` creates the installer.
 
 ## Limits
 

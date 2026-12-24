@@ -4,7 +4,7 @@
 
 [English](README.md)
 
-Usa el GamePad de Wii U como pantalla, ratón, teclado y mando de Xbox de tu PC con Windows, sin la consola.
+Usa el GamePad de Wii U como pantalla, ratón, teclado, mando de Xbox y webcam de tu PC con Windows, sin la consola.
 
 > Proyecto de aficionados, sin relación con Nintendo. En pruebas: solo se ha usado en un PC, con un mando y un adaptador.
 
@@ -38,10 +38,12 @@ No hay que instalar nada más. El instalador mira qué tienes y prepara el resto
 - **[usbipd-win](https://github.com/dorssel/usbipd-win)**, que viene con Barista.
 - **Plataforma de hipervisor de Windows**, si está desactivada.
 - Opcional: **[ViGEmBus](https://github.com/nefarius/ViGEmBus)** (mando de Xbox) y **[Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver)** (pantalla propia).
+- **Prioridad del USB**: Windows da prioridad alta a usbipd, para que los juegos pesados que llenan el procesador no corten el mando.
+- Opcional: la **webcam**, para usar la cámara del mando en otros programas.
 
-Todo se descarga de sus páginas oficiales y se comprueba con su huella SHA-256.
+Los programas de otros se descargan de sus páginas oficiales y se comprueba con su huella SHA-256.
 
-El instalador no está firmado, así que Windows puede mostrar un aviso. Para quitar la app, usa Configuración > Aplicaciones. Los demás programas se quitan aparte; la pantalla virtual, con `pantalla\instalar.ps1 -Quitar` como administrador.
+El instalador no está firmado, así que Windows puede mostrar un aviso. Para actualizar, abre el instalador nuevo: el emparejamiento se conserva. Para quitar la app, usa Configuración > Aplicaciones; la webcam y la prioridad del USB se quitan con ella. Los demás programas se quitan aparte; la pantalla virtual, con `pantalla\instalar.ps1 -Remove` como administrador.
 
 ## Uso
 
@@ -53,19 +55,24 @@ Si el adaptador WiFi se bloquea, la app se pone delante y te guía paso a paso: 
 
 Para emparejar otro mando, o el mismo si no conecta, usa el enlace de abajo a la izquierda, también con todo encendido. Solo se guarda un mando a la vez; si cancelas, se conserva el actual.
 
-En el mando, **HOME** abre el menú: ratón o mando de Xbox, Steam, escribir, cerrar ventana, volumen del PC, menú Inicio, ventanas abiertas, ajustes (idioma, resolución, puntero, vibración, monitor y el menú de Barista para el brillo) y apagar Padghost o suspender el PC. Si HOME no se puede usar con tu versión de Barista, pulsa **+ y −** a la vez.
+En el mando, **HOME** abre el menú: ratón o mando de Xbox, Steam, escribir, cerrar ventana, volumen del PC, menú Inicio, ventanas abiertas, ver otro monitor, cámara, ajustes (idioma, resolución, calidad, nitidez, 60 o 30 FPS, puntero, vibración, avisos de conexión y el menú de Barista para el brillo) y apagar Padghost o suspender el PC. Si HOME no se puede usar con tu versión de Barista, pulsa **+ y −** a la vez.
 
 Si cierras la ventana mientras está encendida, sigue junto al reloj. Al apagar el GamePad, tus monitores vuelven a su sitio a los 20 segundos y, si está marcada la opción, todo se apaga a los 5 minutos.
+
+**Juegos pesados.** Si un juego no llega a 60 FPS, prueba *Imagen: 30 FPS fijos* en los ajustes. *Guardar para* conserva los ajustes de ese momento solo para el programa que tienes delante y los pone cada vez que lo abres.
+
+**Cámara.** Pulsa HOME > *Encender la cámara*. Se abre en una ventana del PC y también funciona como una webcam llamada *Padghost* en Discord, OBS y otros, en un programa a la vez y sin sonido. Siempre empieza apagada, solo se enciende desde el mando y el vídeo no sale de tu PC si no lo envía un programa que abras tú.
 
 ## Cómo funciona
 
 - `Padghost.exe` (`src/app.cs`): la ventana. Arranca la máquina virtual de Barista, sin modificar su instalación, y vigila si el mando está conectado.
 - `motor\UsbPuente.exe` (`src/usb.cpp`): pasa el adaptador a la máquina virtual y corrige los envíos múltiplos de 512 bytes, que lo bloqueaban ([usbipd-win #924](https://github.com/dorssel/usbipd-win/issues/924)).
-- `motor\PadghostEngine.exe` (`src/main.cpp`): envía la imagen y el sonido, y recibe los botones y el táctil.
+- `motor\PadghostEngine.exe` (`src/main.cpp`): envía la imagen y el sonido, y recibe los botones, el táctil y la cámara.
+- `motor\PadghostCamara.dll` (`src/webcam.cpp`): la webcam. Windows la carga cuando un programa abre la cámara.
 
 ## Compilar
 
-`src\compilar-app.bat` crea la ventana sin instalar nada. `src\compilar.bat` crea los dos programas del motor y necesita Visual Studio 2022 con C++. Después, `src\empaquetar.ps1` crea el instalador.
+`src\build-app.bat` crea la ventana sin instalar nada. `src\build.bat` crea los dos programas del motor y la webcam, y necesita Visual Studio 2022 con C++. Después, `src\package.ps1` crea el instalador.
 
 ## Límites
 

@@ -8,12 +8,16 @@
 #include "transport.hpp"
 #include "wire.hpp"
 
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <mutex>
 #include <optional>
 #include <thread>
 #include <utility>
+
+// Padghost: receives the camera pieces; empty while nobody wants them.
+namespace barista::detail { std::atomic<void (*)(const uint8_t*, size_t)> padghostCamera{nullptr}; }
 
 namespace
 {
@@ -82,6 +86,7 @@ struct barista_session
     Bytes audio;
     std::optional<barista_input> input;
     Clock::time_point received;
+    std::atomic<int64_t> pulse{0}; // Padghost: last keepalive from the relay, in ms (0 = none yet)
     barista::detail::KeyboardQueue keyboard;
     barista::detail::NfcRequest nfc;
 
@@ -104,6 +109,11 @@ struct barista_session
         worker.join();
     }
 
+    static int64_t Now()
+    {
+        return std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now().time_since_epoch()).count();
+    }
+
     void ClearMedia()
     {
         ++mediaEpoch;
@@ -119,6 +129,16 @@ struct barista_session
         const uint32_t id = wire::Get(record.data() + 8);
         if (wire::Get(record.data() + 12) != 0) return false;
         const auto payload = record.subspan(wire::Header);
+        if (type == 100) // Padghost: relay keepalive. QEMU keeps the socket open after the guest side closes.
+        {
+            pulse = Now();
+            return true;
+        }
+        if (type == 101) // Padghost: a piece of a GamePad camera frame (total size, offset, H.264)
+        {
+            if (const auto sink = barista::detail::padghostCamera.load()) sink(payload.data(), payload.size());
+            return true;
+        }
         if (type == wire::Input)
         {
             barista_input report{};
@@ -200,6 +220,7 @@ struct barista_session
                            pending || !video.empty() || logo || sentIdle != idleRevision || !audio.empty();
                 });
                 if (stopping || !stats.connected || nfc.Expired()) break;
+                if (const int64_t last = pulse; last && Now() - last > 6000) break;
                 announce = dirty || Clock::now() >= heartbeat;
                 active = static_cast<uint8_t>(stats.active);
                 vibrating = static_cast<uint8_t>(rumble);
@@ -285,6 +306,7 @@ struct barista_session
             rejection.clear();
             stats.capabilities = BaseCapabilities;
             dirty = true;
+            pulse = 0;
         }
         std::thread reader;
         try
